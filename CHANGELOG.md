@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `list_firewall_sessions` filters work on FortiOS 7.4, which ignores the query parameters of
+  `monitor/firewall/session` and returned unfiltered sessions under a `Filters:` header. The
+  tool now queries `monitor/firewall/sessions` the way the GUI does (POST with
+  `X-HTTP-Method-Override: GET` and a `json_filter` body; a read, not a write) and shows the
+  device's `matched_count`. It falls back to the legacy endpoint only on 404/405 (FortiOS
+  6.0). Every returned session is re-checked against the filters: `protocol` is applied by
+  the server, and if the device ignored a filter the output says so and warns that a missing
+  session is not conclusive. Tool names and parameter schemas are unchanged
 - Policy tools (`list_firewall_policies`, `get_firewall_policy_detail`,
   `create_firewall_policy`, `update_firewall_policy`, `delete_firewall_policy`) now use
   `cmdb/firewall/security-policy` in VDOMs running NGFW `policy-based` mode. The mode is read
