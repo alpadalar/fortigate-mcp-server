@@ -2,10 +2,10 @@
 # Base image is version- AND digest-pinned: a floating `python:3.13-slim`
 # tag is the same mutable-reference supply-chain class the workflows
 # eliminate with SHA-pinned `uses:`. Human tag: python:3.13-slim ==
-# 3.13.16-slim-trixie. Digest is the multi-arch OCI index digest, verified
+# 3.13.18-slim-trixie. Digest is the multi-arch OCI index digest, verified
 # live against the registry:
 #   docker buildx imagetools inspect python:3.13-slim
-FROM python:3.13-slim@sha256:70729b46c69b4f1e97c4822c1af3df53a1476cf5ddc6c087c0c10bc3a5678c2f
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 # Metadata
 LABEL maintainer="FortiGate MCP Team"
@@ -28,8 +28,10 @@ RUN groupadd --gid 1000 appuser && \
 # Set working directory
 WORKDIR /app
 
-# Install system dependencies and uv
+# Install system dependencies. The upgrade applies Debian security fixes that
+# are not yet in the base image.
 RUN apt-get update && \
+    apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
         curl \
         netcat-traditional \

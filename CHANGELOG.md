@@ -30,6 +30,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   per VDOM from `cmdb/system/settings`, cached, and defaults to profile-based on error. Tool
   names and parameter schemas are unchanged
 
+### Security
+
+- `uv.lock` pins `dnspython` 2.9.2 (CVE-2026-128089) and `opentelemetry-api` 1.45.3
+  (CVE-2026-126360). The Docker image refreshes the `python:3.13-slim` digest and runs
+  `apt-get upgrade`, which applies Debian fixes not yet in the base image (`apt`, `libzstd1`,
+  `zlib1g`)
+
 ## [1.2.0] - 2026-10-20
 
 Not yet tagged; tagging is a separate operator decision.
