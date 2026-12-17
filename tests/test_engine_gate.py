@@ -153,7 +153,7 @@ def test_registry_http_output_matches_frozen_golden() -> None:
 
 def test_stdio_registration_has_49_tools() -> None:
     prefect_stdio, _ = _snapshots()
-    assert len(prefect_stdio) == 49
+    assert len(prefect_stdio) == 56
 
 
 # --- Runtime compatibility on the REAL, selected-engine production server --
@@ -169,7 +169,7 @@ def test_real_stdio_server_serves_full_mcp_session(tmp_config_path) -> None:
         server = FortiGateMCPServer(tmp_config_path)
         async with Client(server.mcp) as client:
             tools = await client.list_tools()
-            assert len(tools) == 49
+            assert len(tools) == 56
             assert {t.name for t in tools} == set(json.loads(STDIO_GOLDEN.read_text()).keys())
 
             result = await client.call_tool("list_devices", {})

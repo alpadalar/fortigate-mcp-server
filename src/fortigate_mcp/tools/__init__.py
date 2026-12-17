@@ -10,6 +10,7 @@ from .admin import AdminTools
 from .security import SecurityTools
 from .objects import ObjectTools
 from .monitor import MonitorTools
+from .diagnostics import DiagnosticTools
 from .vpn import VPNTools
 
 __all__ = [
@@ -23,5 +24,6 @@ __all__ = [
     "SecurityTools",
     "ObjectTools",
     "MonitorTools",
+    "DiagnosticTools",
     "VPNTools",
 ]

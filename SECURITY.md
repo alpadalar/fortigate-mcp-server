@@ -47,6 +47,13 @@ permissions.
 ### Tool Risk Classification
 | Tool | Risk |
 |---|---|
+| `read_firewall_logs` | read |
+| `get_dynamic_routing_config` | read |
+| `get_packet_capture_capabilities` | read |
+| `list_packet_captures` | read |
+| `download_packet_capture` | read |
+| `start_packet_capture` | write |
+| `stop_packet_capture` | write |
 | `list_devices` | read |
 | `get_device_status` | read |
 | `test_device_connection` | read |
@@ -234,3 +241,17 @@ The ARP, DHCP and session tools are output-capped. The HTTP transport is unauthe
 set `auth.require_auth=true` (with at least one `auth.api_tokens` entry) or keep the bind on
 loopback before exposing it. The Phase 15 monitor/cmdb response shapes are validated against
 fixtures only; live-device verification items are tracked for the release checklist.
+
+### Diagnostic data and runtime changes
+
+Packet capture start/stop use the existing write gate because they change runtime
+state. Download/list/capability, log and dynamic-routing tools are read operations.
+Captures require a filter and finite packet count (1–1000), but may stay active if
+not enough packets match; stop them explicitly when finished. Downloads are streamed,
+limited to 1 MiB and checked for a PCAP/PCAPNG header. Their base64 payload is not
+redacted. Logs may also contain sensitive free-text data: key-based redaction is not
+a sanitizer for credentials embedded in arbitrary messages or packet contents.
+Dynamic-routing authentication keys are added to the recursive secret-field list.
+Multi-device requests remain explicitly scoped by device ID and VDOM. No credentials,
+write configuration, external accounts or running firewall state are changed by
+installing this code.

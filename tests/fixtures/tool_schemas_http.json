@@ -411,6 +411,34 @@
       "type": "object"
     }
   },
+  "download_packet_capture": {
+    "inputSchema": {
+      "properties": {
+        "capture_id": {
+          "type": "string"
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "vdom": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "device_id",
+        "capture_id"
+      ],
+      "type": "object"
+    }
+  },
   "get_arp_table": {
     "inputSchema": {
       "properties": {
@@ -466,6 +494,42 @@
       },
       "required": [
         "device_id"
+      ],
+      "type": "object"
+    }
+  },
+  "get_dynamic_routing_config": {
+    "inputSchema": {
+      "properties": {
+        "device_id": {
+          "type": "string"
+        },
+        "protocol": {
+          "enum": [
+            "bgp",
+            "ospf",
+            "ospf6",
+            "rip",
+            "ripng",
+            "isis"
+          ],
+          "type": "string"
+        },
+        "vdom": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "device_id",
+        "protocol"
       ],
       "type": "object"
     }
@@ -575,6 +639,30 @@
     }
   },
   "get_license_status": {
+    "inputSchema": {
+      "properties": {
+        "device_id": {
+          "type": "string"
+        },
+        "vdom": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "device_id"
+      ],
+      "type": "object"
+    }
+  },
+  "get_packet_capture_capabilities": {
     "inputSchema": {
       "properties": {
         "device_id": {
@@ -1096,6 +1184,30 @@
       "type": "object"
     }
   },
+  "list_packet_captures": {
+    "inputSchema": {
+      "properties": {
+        "device_id": {
+          "type": "string"
+        },
+        "vdom": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "device_id"
+      ],
+      "type": "object"
+    }
+  },
   "list_schedules": {
     "inputSchema": {
       "properties": {
@@ -1264,6 +1376,78 @@
       "type": "object"
     }
   },
+  "read_firewall_logs": {
+    "inputSchema": {
+      "properties": {
+        "device_id": {
+          "type": "string"
+        },
+        "filters": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "limit": {
+          "default": 100,
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "log_type": {
+          "default": "traffic",
+          "enum": [
+            "traffic",
+            "event",
+            "utm"
+          ],
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 1000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "default": "memory",
+          "enum": [
+            "memory",
+            "disk",
+            "fortianalyzer"
+          ],
+          "type": "string"
+        },
+        "subtype": {
+          "default": "forward",
+          "type": "string"
+        },
+        "vdom": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "device_id"
+      ],
+      "type": "object"
+    }
+  },
   "remove_device": {
     "inputSchema": {
       "properties": {
@@ -1273,6 +1457,109 @@
       },
       "required": [
         "device_id"
+      ],
+      "type": "object"
+    }
+  },
+  "start_packet_capture": {
+    "inputSchema": {
+      "properties": {
+        "capture_id": {
+          "type": "string"
+        },
+        "count": {
+          "default": 100,
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "interface": {
+          "type": "string"
+        },
+        "network": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "protocol": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "vdom": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "device_id",
+        "capture_id",
+        "interface"
+      ],
+      "type": "object"
+    }
+  },
+  "stop_packet_capture": {
+    "inputSchema": {
+      "properties": {
+        "capture_id": {
+          "type": "string"
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "vdom": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "device_id",
+        "capture_id"
       ],
       "type": "object"
     }

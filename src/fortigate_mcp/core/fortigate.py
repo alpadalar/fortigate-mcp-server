@@ -9,6 +9,7 @@ This module provides the core FortiGate API integration:
 - Error handling and recovery
 """
 import time
+import base64
 from typing import Dict, Any, Optional, List, cast
 import httpx
 import json
@@ -22,6 +23,10 @@ from ..validation import (
     validate_vdom,
 )
 from .logging import get_logger, log_api_call
+from ..diagnostics import (
+    ROUTING_PROTOCOLS, LOG_SUBTYPES, MAX_CAPTURE_BYTES, bounded_int,
+    capture_id as validate_capture_id, capture_filters,
+)
 
 class FortiGateAPIError(Exception):
     """Custom exception for FortiGate API errors."""
@@ -444,6 +449,140 @@ class FortiGateAPI:
         """Get routing table."""
         return self._make_request("GET", "monitor/router/ipv4", vdom=vdom)
     
+    def _diagnostic_request(self, method: str, endpoint: str, **kwargs: Any) -> Dict[str, Any]:
+        """Require structured success; never turn a JSON API error into empty data."""
+        response = self._make_request(method, endpoint, **kwargs)
+        if not isinstance(response, dict) or "results" not in response:
+            raise FortiGateAPIError("Unexpected diagnostic API response: missing results")
+        result = response["results"]
+        if (
+            response.get("status") in ("error", "fail", "failed")
+            or response.get("httpStatus") in ("error", "fail", "failed")
+            or (isinstance(response.get("status"), int) and response["status"] >= 400)
+            or (isinstance(result, dict) and result.get("status") in ("error", "fail", "failed"))
+        ):
+            raise FortiGateAPIError("FortiGate reported a diagnostic API failure")
+        return response
+
+    def get_firewall_logs(
+        self, source: str = "memory", log_type: str = "traffic", subtype: str = "forward",
+        limit: int = 100, offset: int = 0, filters: Optional[List[str]] = None,
+        vdom: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Read one bounded page of FortiOS logs; filters are ANDed by FortiOS."""
+        if source not in ("memory", "disk", "fortianalyzer"):
+            raise ValueError("source must be memory, disk or fortianalyzer")
+        if log_type not in LOG_SUBTYPES or subtype not in LOG_SUBTYPES[log_type]:
+            raise ValueError("Unsupported log type/subtype combination")
+        bounded_int(limit, "limit", 1, 500)
+        bounded_int(offset, "offset", 0, 1000000)
+        if filters is not None and (
+            not isinstance(filters, list) or len(filters) > 10 or any(
+                not isinstance(f, str) or not f.strip() or len(f) > 512
+                or any(ord(c) < 32 or ord(c) == 127 for c in f) for f in filters
+            )
+        ):
+            raise ValueError("filters must contain at most 10 non-empty expressions, each at most 512 characters")
+        params: Dict[str, Any] = {"rows": limit, "start": offset}
+        if filters:
+            params["filter"] = filters
+        response = self._diagnostic_request(
+            "GET", f"log/{source}/{log_type}/{subtype}", params=params, vdom=vdom,
+        )
+        if not isinstance(response.get("results"), list):
+            raise FortiGateAPIError("Unexpected log response: expected a results array; log search may be unavailable or still running")
+        entries = response["results"]
+        return {
+            "results": entries[:limit], "returned": min(len(entries), limit),
+            "offset": offset, "limit": limit,
+            "next_offset": offset + limit if len(entries) >= limit else None,
+            "note": "Filters are evaluated by FortiOS. next_offset is a paging hint, not a total count.",
+        }
+
+    def get_dynamic_routing_config(self, protocol: str, vdom: Optional[str] = None) -> Dict[str, Any]:
+        """Read a protocol's CMDB configuration, including nested neighbors/areas."""
+        if protocol not in ROUTING_PROTOCOLS:
+            raise ValueError(f"protocol must be one of {', '.join(ROUTING_PROTOCOLS)}")
+        return self._diagnostic_request("GET", f"cmdb/router/{protocol}", vdom=vdom)
+
+    def list_packet_captures(self, vdom: Optional[str] = None) -> Dict[str, Any]:
+        return self._diagnostic_request("GET", "service/sniffer", vdom=vdom)
+
+    def get_packet_capture_capabilities(self, vdom: Optional[str] = None) -> Dict[str, Any]:
+        return self._diagnostic_request("GET", "service/sniffer/schemas", vdom=vdom)
+
+    def start_packet_capture(
+        self, capture_id: str, interface: str, count: int = 100,
+        network: Optional[str] = None, port: Optional[int] = None,
+        protocol: Optional[int] = None, vdom: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Start a filtered capture with a finite packet count (FortiOS >=7.4.2)."""
+        identifier = validate_capture_id(capture_id)
+        validate_interface_name(interface)
+        bounded_int(count, "count", 1, 1000)
+        filters = capture_filters(network, port, protocol)
+        # Do not restart or overwrite an existing operator capture.
+        existing = self.list_packet_captures(vdom=vdom).get("results")
+        if not isinstance(existing, list):
+            raise FortiGateAPIError("Unexpected capture inventory; refusing to start a capture")
+        if any(isinstance(entry, dict) and entry.get("id") == identifier for entry in existing):
+            raise ValueError("capture_id already exists; choose a new capture_id")
+        return self._diagnostic_request("POST", "service/sniffer/start", data={
+            "id": identifier, "name": identifier, "interface": interface,
+            "count": str(count), "verbosity": "3", "filters": filters,
+        }, vdom=vdom)
+
+    def stop_packet_capture(self, capture_id: str, vdom: Optional[str] = None) -> Dict[str, Any]:
+        return self._diagnostic_request("POST", "service/sniffer/stop",
+                                  data={"id": validate_capture_id(capture_id)}, vdom=vdom)
+
+    def download_packet_capture(self, capture_id: str, vdom: Optional[str] = None) -> Dict[str, Any]:
+        """Stream a size-capped PCAP, returning base64 without writing server files."""
+        identifier = validate_capture_id(capture_id)
+        resolved_vdom = validate_vdom(self.config.vdom if vdom is None else vdom)
+        endpoint = "service/sniffer/download"
+        started = time.time()
+        try:
+            with httpx.Client(
+                verify=self.config.verify_ssl, timeout=self.config.timeout,
+                auth=self._basic_auth if self.auth_method == "basic" else None,
+                follow_redirects=False,
+            ) as client:
+                with client.stream(
+                    "POST", f"{self.base_url}/{endpoint}",
+                    headers={**self.headers, "Accept": "application/octet-stream"},
+                    params={"vdom": resolved_vdom}, json={"id": identifier},
+                ) as response:
+                    log_api_call(self.logger, "POST", endpoint, response.status_code,
+                                 (time.time() - started) * 1000)
+                    if response.status_code != 200:
+                        raise FortiGateAPIError(
+                            f"Capture download failed: HTTP {response.status_code}",
+                            status_code=response.status_code, device_id=self.device_id,
+                        )
+                    content = bytearray()
+                    for chunk in response.iter_bytes(chunk_size=65536):
+                        content.extend(chunk)
+                        if len(content) > MAX_CAPTURE_BYTES:
+                            raise FortiGateAPIError("Capture exceeds the 1 MiB download limit; use a smaller capture or download through FortiGate GUI")
+                    if content[:4] not in (
+                        b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4",
+                        b"\x4d\x3c\xb2\xa1", b"\xa1\xb2\x3c\x4d", b"\x0a\x0d\x0d\x0a",
+                    ) or len(content) < 24:
+                        raise FortiGateAPIError("Capture download did not return a valid PCAP/PCAPNG header; capture may be unavailable")
+            return {
+                "capture_id": identifier, "filename": f"{identifier}.pcap",
+                "encoding": "base64", "size_bytes": len(content),
+                "data": base64.b64encode(content).decode("ascii"),
+            }
+        except FortiGateAPIError:
+            raise
+        except Exception as exc:
+            raise FortiGateAPIError(
+                scrub_secrets(f"Capture download failed: {exc}", self._own_secrets),
+                device_id=self.device_id,
+            ) from None
+
     # Virtual IP endpoints
     def get_virtual_ips(self, vdom: Optional[str] = None) -> Dict[str, Any]:
         """Get virtual IPs."""

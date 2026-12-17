@@ -83,7 +83,7 @@ def test_classification_completeness_matches_registered_tools():
     union = stdio_names | http_names
 
     assert union == set(RISK_CLASSIFICATION)
-    assert len(RISK_CLASSIFICATION) == 52
+    assert len(RISK_CLASSIFICATION) == 59
     assert len(RISK_CLASSIFICATION) == len(set(RISK_CLASSIFICATION))  # no duplicate keys
 
 
@@ -94,7 +94,7 @@ def test_classification_matches_naming_rule():
     dict, so a future misclassified addition fails this test even if
     completeness alone would not catch it."""
     for name, risk_class in RISK_CLASSIFICATION.items():
-        if name.startswith("create_") or name.startswith("update_") or name == "add_device":
+        if name.startswith("create_") or name.startswith("update_") or name in ("add_device", "start_packet_capture", "stop_packet_capture"):
             expected = "write"
         elif name.startswith("delete_") or name == "remove_device":
             expected = "destructive"

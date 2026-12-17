@@ -61,9 +61,9 @@ HTTP_GOLDEN = FIXTURES / "tool_schemas_http.json"
 # 99 transport registrations total: 49 stdio + 50 HTTP.
 # 52 unique tool names: 47 shared + 2 stdio-only (health_check,
 # get_server_info) + 3 HTTP-only (test_connection, health, get_schema_info).
-EXPECTED_STDIO_TOOL_COUNT = 49
-EXPECTED_HTTP_TOOL_COUNT = 50
-EXPECTED_UNIQUE_TOOL_NAMES = 52
+EXPECTED_STDIO_TOOL_COUNT = 56
+EXPECTED_HTTP_TOOL_COUNT = 57
+EXPECTED_UNIQUE_TOOL_NAMES = 59
 
 # Schema-container keys whose VALUES are individually-normalized schema
 # objects but whose own KEYS are user-facing names (parameter names for

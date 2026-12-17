@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add bounded traffic/event/UTM log queries with store selection, paging and FortiOS filters.
+- Add read-only BGP, OSPF/OSPFv3, RIP/RIPng and IS-IS configuration readers with authentication-key redaction.
+- Add FortiOS 7.4.2+ persistent capture capability/list/start/stop/download tools on HTTP and stdio.
+- Gate capture start/stop behind existing write opt-in; require finite filtered captures and cap streamed PCAP downloads at 1 MiB.
+
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
