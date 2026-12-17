@@ -361,6 +361,17 @@ _SENSITIVE_KEY_EXACT = frozenset(
     {
         "password",
         "logon-password",
+        # Dynamic-routing protocol authentication (BGP, OSPF, RIP, IS-IS).
+        "authentication-key",
+        "auth-key",
+        "enc-key",
+        "md5-key",
+        "key-string",
+        "auth-password",
+        "auth-password6",
+        "auth-string",
+        "auth-password-l1",
+        "auth-password-l2",
         "sso-password",
         # FortiOS IPsec phase1/phase2 carry the preshared key in `psksecret`
         # (and `psksecret-remote` for the peer PSK), NOT a bare `psk` field.

@@ -41,7 +41,7 @@ def test_stdio_server_constructs_successfully(tmp_config_path):
 
     assert server is not None
     tools = asyncio.run(_list_via_client(server))
-    assert len(tools) == 49
+    assert len(tools) == 56
 
 
 # Matrix of (tool_name, tools_attr, method_name, args) covering 27 of the 31

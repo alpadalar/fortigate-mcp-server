@@ -9,7 +9,7 @@ FortiGate MCP Server - A comprehensive Model Context Protocol (MCP) server for m
 
 ## 🚀 Features
 
-FortiGate MCP Server exposes 52 unique tools, 99 total tool-surface registrations across stdio (49) and HTTP (50) transports; 3 create-tools have transport-specific parameter shapes. Covered areas:
+FortiGate MCP Server exposes 59 unique tools, 113 total tool-surface registrations across stdio (56) and HTTP (57) transports; 3 create-tools have transport-specific parameter shapes. Covered areas:
 
 - **Device Management**: Add, remove, and test connections to FortiGate devices
 - **Firewall Management**: List, create, update, and delete firewall rules
@@ -250,6 +250,88 @@ All take `device_id` and an optional `vdom`. A FortiOS 404 is reported as "not s
 - `get_ipsec_tunnel_status` - IPsec tunnel and phase 2 selector status (never returns pre-shared keys)
 - `list_firewall_sessions` - List active sessions (`count` default 20, max 200; `srcaddr`, `dstaddr`, `srcport`, `dstport`, `proto` filters)
 - `analyze_policy_hygiene` - Offline analysis of shadowed, duplicate, any-any and disabled policies
+
+### Logs, Dynamic Routing and Packet Capture
+
+All seven tools are available over **both HTTP and stdio**, accept an explicit
+`device_id`, and support an optional `vdom` (otherwise the device's configured default).
+
+| Tool | Purpose |
+| --- | --- |
+| `read_firewall_logs` | One page of traffic, event or UTM logs from memory, disk or FortiAnalyzer |
+| `get_dynamic_routing_config` | BGP, OSPF, OSPFv3 (`ospf6`), RIP, RIPng or IS-IS (`isis`) configuration |
+| `get_packet_capture_capabilities` | Capture capacity and model-specific limits |
+| `list_packet_captures` | Existing captures and current status |
+| `start_packet_capture` | Start a filtered capture with a unique ID and finite packet count |
+| `stop_packet_capture` | Stop a capture while retaining its packets |
+| `download_packet_capture` | Retrieve PCAP as base64, up to 1 MiB |
+
+**Log examples (MCP tool arguments):**
+
+```json
+{"device_id":"madrid-office","source":"disk","log_type":"traffic","subtype":"forward","limit":100,"offset":0,"filters":["srcip==192.0.2.10","dstport==443"]}
+```
+
+```json
+{"device_id":"madrid-office","source":"memory","log_type":"event","subtype":"system","filters":["_metadata.timestamp>=1724740200000","_metadata.timestamp<1724747400000"]}
+```
+
+`limit` is 1–500 (default 100), `offset` is 0–1,000,000. At most ten FortiOS
+filter expressions, each at most 512 characters, are accepted. Filters are sent as
+repeated `filter` query parameters and evaluated by FortiOS; support varies by release
+and log store. Timestamp filters use epoch **milliseconds**. The tool reads one page;
+`next_offset` is a paging hint, not evidence that more records exist or a snapshot
+cursor. New logs can shift pages. No available logs and an unavailable/failed search
+are reported differently. Logging must already be enabled, and disk/FortiAnalyzer
+must be configured and accessible. This does not enable logging or retrieve old
+logs held only by an unrelated SIEM. Choose the correct `subtype` when changing
+`log_type` (for example `event/system` or `utm/ips`).
+
+**Routing example:**
+
+```json
+{"device_id":"madrid-office","protocol":"bgp","vdom":"root"}
+```
+
+This returns protocol configuration, including nested configured neighbors, areas,
+networks and redistribution where provided by FortiOS. Known authentication secret
+fields are recursively redacted. Live neighbor state and separate route-map/prefix-list
+objects are outside this tool; use the existing routing-table reader for installed IPv4 routes.
+
+**Packet capture workflow (FortiOS 7.4.2+):**
+
+1. Call `get_packet_capture_capabilities` and `list_packet_captures` for the device/VDOM.
+2. Start a capture using `start_packet_capture`, for example:
+
+   ```json
+   {"device_id":"madrid-office","capture_id":"https-test-1","interface":"wan1","count":100,"network":"192.0.2.10","port":443,"protocol":6,"vdom":"root"}
+   ```
+
+3. Generate the traffic and check `list_packet_captures`. Capture count defaults to
+   100, is limited to 1–1000, and cannot be zero/unlimited. At least one network/IP,
+   port or numeric IP protocol filter is required. With insufficient matching traffic,
+   the capture stays active until explicitly stopped; there is no wall-clock auto-stop.
+4. Call `stop_packet_capture` with the same `device_id`, `capture_id` and `vdom` if
+   it is still running. Do this before ending a troubleshooting session.
+5. Call `download_packet_capture` with those same arguments. The result includes
+   `filename`, `encoding: "base64"`, `size_bytes` and `data`. Base64-decode `data`
+   into a local file for Wireshark. The MCP server does not write a file. For a capture
+   larger than 1 MiB, use the FortiGate GUI download or repeat with a smaller count/filter.
+
+Start and stop change diagnostic runtime state and require the existing
+`server.allow_writes: true` setting (or `FORTIGATE_MCP_ALLOW_WRITES=1`); this setting
+also enables existing configuration-write tools. Readers and downloads work in
+read-only mode. The FortiGate API account must separately have the appropriate
+log, routing and diagnostic permissions. These changes do not enable writes in your
+configuration. Captures may contain sensitive packet payloads and are **not redacted**.
+Existing capture IDs are rejected on a preflight inventory check, although this is not
+an atomic lock against another administrator. Capture deletion/cleanup remains in the
+FortiGate GUI; downloaded captures are retained on the firewall. Model-specific
+capture limits still apply. Unsupported APIs, missing stores/captures and permission
+errors are returned as errors; no SSH/CLI fallback is attempted.
+
+References: [Fortinet persistent packet capture API](https://docs.fortinet.com/document/fortigate/7.4.0/new-features/699132/enhance-persistent-packet-capture-7-4-2),
+[Fortinet log filtering](https://community.fortinet.com/fortigate-3/technical-tip-retrieve-event-logs-using-an-api-get-request-with-specific-filters-178377).
 
 ### System Commands
 

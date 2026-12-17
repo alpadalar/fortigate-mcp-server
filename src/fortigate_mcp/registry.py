@@ -129,6 +129,15 @@ RISK_CLASSIFICATION = {
     "get_ipsec_tunnel_status": "read",
     "list_firewall_sessions": "read",
     "analyze_policy_hygiene": "read",
+    "read_firewall_logs": "read",
+    "get_dynamic_routing_config": "read",
+    "list_packet_captures": "read",
+    "get_packet_capture_capabilities": "read",
+    "download_packet_capture": "read",
+    # Starting/stopping diagnostics changes runtime state, so use the same
+    # explicit opt-in as the existing write tools.
+    "start_packet_capture": "write",
+    "stop_packet_capture": "write",
     # write -- create_*/update_*/add_device
     "add_device": "write",
     "create_firewall_policy": "write",
@@ -450,6 +459,55 @@ def register_tools(mcp: Any, tools: Any, transport: Literal["stdio", "http"]) ->
         vdom: Annotated[Optional[str], Field(description="Virtual Domain", default=None)] = None
     ) -> List[Content]:
         return cast(List[Content], tools.virtual_ip_tools.delete_virtual_ip(device_id, name, vdom))
+
+    @_tool("Read a bounded page of traffic, event or UTM logs. Filters use FortiOS expressions (AND); timestamp filters use _metadata.timestamp in epoch milliseconds. Requires logging enabled and access to the selected store. next_offset is a hint; no automatic paging.")
+    def read_firewall_logs(
+        device_id: str,
+        source: Literal["memory", "disk", "fortianalyzer"] = "memory",
+        log_type: Literal["traffic", "event", "utm"] = "traffic",
+        subtype: str = "forward",
+        limit: Annotated[int, Field(ge=1, le=500)] = 100,
+        offset: Annotated[int, Field(ge=0, le=1000000)] = 0,
+        filters: Optional[List[str]] = None,
+        vdom: Optional[str] = None,
+    ) -> List[Content]:
+        return cast(List[Content], tools.diagnostic_tools.read_firewall_logs(
+            device_id, source, log_type, subtype, limit, offset, filters, vdom))
+
+    @_tool("Read BGP, OSPF, OSPFv3 (ospf6), RIP, RIPng or IS-IS configuration, including configured neighbors, areas and redistribution. Authentication secrets are redacted. This is configuration, not live neighbor state.")
+    def get_dynamic_routing_config(
+        device_id: str, protocol: Literal["bgp", "ospf", "ospf6", "rip", "ripng", "isis"],
+        vdom: Optional[str] = None,
+    ) -> List[Content]:
+        return cast(List[Content], tools.diagnostic_tools.get_dynamic_routing_config(device_id, protocol, vdom))
+
+    @_tool("List persistent packet captures and their status on the selected device/VDOM. Requires FortiOS 7.4.2+; unavailable API or capture can return 404.")
+    def list_packet_captures(device_id: str, vdom: Optional[str] = None) -> List[Content]:
+        return cast(List[Content], tools.diagnostic_tools.list_packet_captures(device_id, vdom))
+
+    @_tool("Read persistent packet capture capacity and model-specific packet limits. Requires FortiOS 7.4.2+.")
+    def get_packet_capture_capabilities(device_id: str, vdom: Optional[str] = None) -> List[Content]:
+        return cast(List[Content], tools.diagnostic_tools.get_packet_capture_capabilities(device_id, vdom))
+
+    @_tool("Start a filtered persistent packet capture (FortiOS 7.4.2+). Requires allow_writes. Use a unique capture_id and at least one network/IP, port or IP protocol-number filter. Capture stops after count packets; with little/no traffic it remains active until explicitly stopped. Check capacity first. Payload may contain sensitive traffic.")
+    def start_packet_capture(
+        device_id: str, capture_id: str, interface: str,
+        count: Annotated[int, Field(ge=1, le=1000)] = 100,
+        network: Optional[str] = None,
+        port: Annotated[Optional[int], Field(ge=1, le=65535)] = None,
+        protocol: Annotated[Optional[int], Field(ge=0, le=255)] = None,
+        vdom: Optional[str] = None,
+    ) -> List[Content]:
+        return cast(List[Content], tools.diagnostic_tools.start_packet_capture(
+            device_id, capture_id, interface, count, network, port, protocol, vdom))
+
+    @_tool("Stop the named persistent packet capture on the specified device/VDOM. Requires allow_writes. Existing captured packets are retained.")
+    def stop_packet_capture(device_id: str, capture_id: str, vdom: Optional[str] = None) -> List[Content]:
+        return cast(List[Content], tools.diagnostic_tools.stop_packet_capture(device_id, capture_id, vdom))
+
+    @_tool("Download an existing packet capture as base64 PCAP (maximum 1 MiB). Stop it or wait for finished status first. No local server file is created. Decode data to filename for Wireshark; packet contents are not redacted.")
+    def download_packet_capture(device_id: str, capture_id: str, vdom: Optional[str] = None) -> List[Content]:
+        return cast(List[Content], tools.diagnostic_tools.download_packet_capture(device_id, capture_id, vdom))
 
     # --- (B) get_firewall_policy_detail: unified to ONE async definition ---
     # firewall.py's sync and async policy-detail method bodies are
