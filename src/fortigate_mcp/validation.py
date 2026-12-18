@@ -308,6 +308,82 @@ def validate_session_filters(
     return params
 
 
+# IP protocol numbers of the protocol names accepted by policy lookup.
+_LOOKUP_PROTO_NUMBERS = {"icmp": 1, "tcp": 6, "udp": 17, "sctp": 132}
+# Protocols whose policy lookup needs a destination port.
+_PORT_PROTOCOLS = (6, 17, 132)
+
+
+def validate_policy_lookup(
+    source_ip: Any,
+    destination_ip: Any,
+    protocol: Any = "tcp",
+    destination_port: Optional[int] = None,
+    source_port: Optional[int] = None,
+    source_interface: Optional[str] = None,
+) -> "dict[str, str]":
+    """Validate a policy lookup flow and return the wire query parameters.
+
+    Parameters map to FortiOS monitor/firewall/policy-lookup: sourceip,
+    dest, protocol (IP protocol number), destport, sourceport and srcintf.
+    Both addresses must be literal addresses of the same IP version; IPv6
+    adds ``ipv6=true``. tcp/udp/sctp require a destination port. ICMP is
+    looked up as an echo request (icmptype 8, icmpcode 0).
+
+    Raises:
+        ValueError: naming the offending field, never echoing its value.
+    """
+    params: "dict[str, str]" = {}
+    versions = set()
+    for field_name, wire, value in (
+        ("source_ip", "sourceip", source_ip), ("destination_ip", "dest", destination_ip)
+    ):
+        if not isinstance(value, str) or "%" in value:
+            raise ValueError(f"{field_name} must be a literal IPv4 or IPv6 address")
+        try:
+            addr = ipaddress.ip_address(value)
+        except ValueError:
+            raise ValueError(f"{field_name} must be a literal IPv4 or IPv6 address") from None
+        params[wire] = str(addr)
+        versions.add(addr.version)
+    if len(versions) > 1:
+        raise ValueError("source_ip and destination_ip must be of the same IP version")
+    if 6 in versions:
+        params["ipv6"] = "true"
+    try:
+        proto = validate_session_proto(protocol)
+    except ValueError:
+        raise ValueError(
+            "protocol must be tcp, udp, icmp, sctp or a number between 1 and 255"
+        ) from None
+    number = _LOOKUP_PROTO_NUMBERS.get(proto) or int(proto)
+    params["protocol"] = str(number)
+    for field_name, wire, port in (
+        ("destination_port", "destport", destination_port),
+        ("source_port", "sourceport", source_port),
+    ):
+        if port is None:
+            continue
+        try:
+            params[wire] = str(validate_port(port))
+        except ValueError:
+            raise ValueError(f"{field_name} must be an integer between 1 and 65535") from None
+    if number in _PORT_PROTOCOLS and "destport" not in params:
+        raise ValueError("destination_port is required for tcp, udp and sctp")
+    if number == 1:
+        params["icmptype"] = "8"
+        params["icmpcode"] = "0"
+    if source_interface is not None:
+        try:
+            params["srcintf"] = validate_interface_name(source_interface)
+        except ValueError:
+            raise ValueError(
+                "source_interface is not a valid interface name "
+                "(allowed: letters, digits, underscore, hyphen, dot; 1-79 chars)"
+            ) from None
+    return params
+
+
 def scrub_secrets(text: str, secrets: Iterable[Optional[str]]) -> str:
     """Redact known secret values and Bearer-pattern tokens from `text`.
 

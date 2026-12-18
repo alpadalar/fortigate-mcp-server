@@ -343,6 +343,11 @@ class FortiGateFormatters:
         return [Content(type="text", text=FortiGateTemplates.firewall_sessions(data))]
 
     @staticmethod
+    def format_policy_lookup(data: Dict[str, Any]) -> List[Content]:
+        """Format policy lookup response."""
+        return [Content(type="text", text=FortiGateTemplates.policy_lookup(data))]
+
+    @staticmethod
     def format_policy_hygiene(data: Dict[str, Any]) -> List[Content]:
         """Format policy hygiene response."""
         return [Content(type="text", text=FortiGateTemplates.policy_hygiene(data))]

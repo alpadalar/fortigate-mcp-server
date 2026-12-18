@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `list_zones` (`cmdb/system/zone`, with an interface-to-zone index) and `list_dhcp_servers`
   (`cmdb/system.dhcp/server` scope configuration; leases remain in `list_dhcp_leases`).
   Existing tool names and parameters are unchanged; the golden schemas changed additively only
+- `policy_lookup` (read-only), bringing the surface to 53 unique tools (50 stdio, 51 HTTP):
+  asks the device which policy matches a flow (`monitor/firewall/policy-lookup`; nothing is
+  sent on the wire) and returns the verdict (policy id and action, or the implicit deny) with
+  the matched policy's configuration. Without `source_interface`, the ingress interface is
+  taken from the device's route to the source (`monitor/router/lookup`). Inputs are validated
+  before any device contact. Existing tool names and parameters are unchanged; the golden
+  schemas changed additively only
 
 ### Fixed
 

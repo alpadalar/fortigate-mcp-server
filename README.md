@@ -9,7 +9,7 @@ FortiGate MCP Server - A comprehensive Model Context Protocol (MCP) server for m
 
 ## 🚀 Features
 
-FortiGate MCP Server exposes 52 unique tools, 99 total tool-surface registrations across stdio (49) and HTTP (50) transports; 3 create-tools have transport-specific parameter shapes. Covered areas:
+FortiGate MCP Server exposes 53 unique tools, 101 total tool-surface registrations across stdio (50) and HTTP (51) transports; 3 create-tools have transport-specific parameter shapes. Covered areas:
 
 - **Device Management**: Add, remove, and test connections to FortiGate devices
 - **Firewall Management**: List, create, update, and delete firewall rules
@@ -19,7 +19,7 @@ FortiGate MCP Server exposes 52 unique tools, 99 total tool-surface registration
 - **Security Visibility**: Read-only insight into security profiles, admin accounts (secret fields redacted), SSL-VPN settings, and IPv4 local-in policies
 - **Config-Object Visibility**: Read-only address groups, service groups, schedules (recurring, one-time, groups), IP pools, central SNAT maps, firewall zones (with an interface-to-zone index), and DHCP server scopes
 - **Monitor Visibility**: Read-only system resources, license status, HA status (standalone reported as such), ARP table, and DHCP leases
-- **IPsec, Sessions & Policy Hygiene**: Read-only IPsec tunnel status (no pre-shared keys), capped firewall session listing with validated filters, and offline policy hygiene analysis (shadowed, duplicate, any-any, disabled)
+- **IPsec, Sessions & Policy Hygiene**: Read-only IPsec tunnel status (no pre-shared keys), capped firewall session listing with validated filters, device-side policy lookup for a flow, and offline policy hygiene analysis (shadowed, duplicate, any-any, disabled)
 - **HTTP Transport**: MCP protocol over HTTP using FastMCP 4 (`fastmcp>=4.1.2,<5`)
 - **Docker Support**: Easy installation and deployment
 - **MCP Client Integration**: Works with Claude Desktop, Claude Code, Cursor, and other MCP-compatible clients
@@ -249,6 +249,7 @@ All take `device_id` and an optional `vdom`. A FortiOS 404 is reported as "not s
 - `list_dhcp_leases` - List DHCP leases (`interface` filter, `limit` default 100, max 500)
 - `get_ipsec_tunnel_status` - IPsec tunnel and phase 2 selector status (never returns pre-shared keys)
 - `list_firewall_sessions` - List active sessions (`count` default 20, max 200; `srcaddr`, `dstaddr`, `srcport`, `dstport`, `proto` filters)
+- `policy_lookup` - Which policy matches a flow (`source_ip`, `destination_ip`, `protocol`, `destination_port`; `source_interface` defaults to the route to the source), with the matched policy's configuration
 - `analyze_policy_hygiene` - Offline analysis of shadowed, duplicate, any-any and disabled policies
 
 ### System Commands

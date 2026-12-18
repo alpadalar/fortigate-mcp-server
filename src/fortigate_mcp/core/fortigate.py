@@ -443,7 +443,28 @@ class FortiGateAPI:
     def get_routing_table(self, vdom: Optional[str] = None) -> Dict[str, Any]:
         """Get routing table."""
         return self._make_request("GET", "monitor/router/ipv4", vdom=vdom)
-    
+
+    def lookup_route(self, destination: str, vdom: Optional[str] = None) -> Dict[str, Any]:
+        """Look up the active route to an address; results carries interface/gateway.
+
+        Callers must pass a validated literal IP address.
+        """
+        params: Dict[str, Any] = {"destination": destination}
+        if ":" in destination:
+            params["ipv6"] = "true"
+        return self._make_request("GET", "monitor/router/lookup", params=params, vdom=vdom)
+
+    def lookup_policy(self, params: Dict[str, str], vdom: Optional[str] = None) -> Dict[str, Any]:
+        """Ask the device which policy matches a flow (monitor/firewall/policy-lookup).
+
+        A read: the device evaluates the flow against its policy table, no
+        packet is sent. Callers must pass parameters built by
+        validation.validate_policy_lookup (srcintf included).
+        """
+        return self._make_request(
+            "GET", "monitor/firewall/policy-lookup", params=dict(params), vdom=vdom
+        )
+
     # Virtual IP endpoints
     def get_virtual_ips(self, vdom: Optional[str] = None) -> Dict[str, Any]:
         """Get virtual IPs."""

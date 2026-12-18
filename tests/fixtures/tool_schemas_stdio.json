@@ -1225,6 +1225,82 @@
       "type": "object"
     }
   },
+  "policy_lookup": {
+    "inputSchema": {
+      "properties": {
+        "destination_ip": {
+          "type": "string"
+        },
+        "destination_port": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "protocol": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "tcp"
+        },
+        "source_interface": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_ip": {
+          "type": "string"
+        },
+        "source_port": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "vdom": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "device_id",
+        "source_ip",
+        "destination_ip"
+      ],
+      "type": "object"
+    }
+  },
   "remove_device": {
     "inputSchema": {
       "properties": {
