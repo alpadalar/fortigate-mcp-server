@@ -81,6 +81,14 @@ NEW_TOOL_MATRIX = [
     ("list_firewall_sessions", "monitor_tools", "list_firewall_sessions",
      {"device_id": "probe", "vdom": "vd-test", "count": 50, "srcaddr": "192.0.2.1",
       "dstaddr": "198.51.100.7", "srcport": 1234, "dstport": 443, "proto": "tcp"}),
+    # policy lookup (monitor/firewall/policy-lookup)
+    ("policy_lookup", "monitor_tools", "policy_lookup",
+     {"device_id": "probe", "source_ip": "192.0.2.1", "destination_ip": "198.51.100.7",
+      "destination_port": 443}),
+    ("policy_lookup", "monitor_tools", "policy_lookup",
+     {"device_id": "probe", "source_ip": "192.0.2.1", "destination_ip": "198.51.100.7",
+      "protocol": "udp", "destination_port": 53, "source_port": 40000,
+      "source_interface": "port2.100", "vdom": "vd-test"}),
 ]
 
 # Tools whose closures also forward interface + limit positionally.
@@ -91,6 +99,10 @@ _SESSION_KEYS = ("count", "srcaddr", "dstaddr", "srcport", "dstport", "proto")
 
 
 def _expected_call(tool_name, args):
+    if tool_name == "policy_lookup":
+        return (args["device_id"], args["source_ip"], args["destination_ip"],
+                args.get("protocol", "tcp"), args.get("destination_port"),
+                args.get("source_port"), args.get("source_interface"), args.get("vdom"))
     base = (args["device_id"], args.get("vdom"))
     if tool_name == "list_firewall_sessions":
         return base + tuple(args.get(k) for k in _SESSION_KEYS)
@@ -189,7 +201,7 @@ def test_get_schema_info_includes_security_and_admin_tools_schema_info(tmp_confi
 
 def test_get_schema_info_includes_object_and_monitor_tools(tmp_config_path):
     """HTTP get_schema_info aggregation exposes object_tools (7 operations),
-    monitor_tools (6, Phase 16 added list_firewall_sessions) and vpn_tools (1)."""
+    monitor_tools (7: Phase 16 added list_firewall_sessions, then policy_lookup) and vpn_tools (1)."""
     with patch.object(FortiGateMCPHTTPServer, "_test_initial_connection", lambda self: None):
         server = FortiGateMCPHTTPServer(config_path=tmp_config_path, host="127.0.0.1", port=0, path="/fortigate-mcp")
 
@@ -199,6 +211,6 @@ def test_get_schema_info_includes_object_and_monitor_tools(tmp_config_path):
     assert schema["tools"]["object_tools"]["name"] == "object_tools"
     assert schema["tools"]["monitor_tools"]["name"] == "monitor_tools"
     assert len(schema["tools"]["object_tools"]["operations"]) == 7
-    assert len(schema["tools"]["monitor_tools"]["operations"]) == 6
+    assert len(schema["tools"]["monitor_tools"]["operations"]) == 7
     assert schema["tools"]["vpn_tools"]["name"] == "vpn_tools"
     assert len(schema["tools"]["vpn_tools"]["operations"]) == 1

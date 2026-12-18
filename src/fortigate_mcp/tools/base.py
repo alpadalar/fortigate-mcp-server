@@ -104,7 +104,7 @@ class FortiGateTool:
                          'system_resources',
                          'license_status', 'ha_status', 'arp_table',
                          'dhcp_leases', 'ipsec_tunnels', 'firewall_sessions',
-                         'policy_hygiene'
+                         'policy_lookup', 'policy_hygiene'
 
         Returns:
             List of Content objects formatted according to resource type
@@ -189,6 +189,8 @@ class FortiGateTool:
             return FortiGateFormatters.format_ipsec_tunnels(data)
         elif resource_type == "firewall_sessions":
             return FortiGateFormatters.format_firewall_sessions(data)
+        elif resource_type == "policy_lookup":
+            return FortiGateFormatters.format_policy_lookup(data)
         elif resource_type == "policy_hygiene":
             return FortiGateFormatters.format_policy_hygiene(data)
         else:

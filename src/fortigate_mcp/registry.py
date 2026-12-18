@@ -2,7 +2,7 @@
 
 Both the stdio server (server.py) and the HTTP server (server_http.py)
 register tools from this single module instead of each hand-duplicating a
-~30-tool ``_setup_tools()`` body. 43 of the 52 unique tool names are
+~30-tool ``_setup_tools()`` body. 44 of the 53 unique tool names are
 schema-identical and share ONE tool definition; ``get_firewall_policy_detail``
 is schema-identical but was dispatch-divergent (sync vs async on the same
 class) -- it is unified here to a single async definition, verified safe
@@ -80,6 +80,7 @@ from .tools.definitions import (
     LIST_DHCP_LEASES_DESC,
     GET_IPSEC_TUNNEL_STATUS_DESC,
     LIST_FIREWALL_SESSIONS_DESC,
+    POLICY_LOOKUP_DESC,
     ANALYZE_POLICY_HYGIENE_DESC,
 )
 
@@ -129,6 +130,8 @@ RISK_CLASSIFICATION = {
     "get_ipsec_tunnel_status": "read",
     "list_firewall_sessions": "read",
     "analyze_policy_hygiene": "read",
+    # policy lookup (monitor/firewall/policy-lookup) -- read-only by design
+    "policy_lookup": "read",
     # write -- create_*/update_*/add_device
     "add_device": "write",
     "create_firewall_policy": "write",
@@ -779,6 +782,25 @@ def register_tools(mcp: Any, tools: Any, transport: Literal["stdio", "http"]) ->
             List[Content],
             tools.monitor_tools.list_firewall_sessions(
                 device_id, vdom, count, srcaddr, dstaddr, srcport, dstport, proto
+            ),
+        )
+
+    @_tool(POLICY_LOOKUP_DESC)
+    def policy_lookup(
+        device_id: Annotated[str, Field(description="FortiGate device identifier")],
+        source_ip: Annotated[str, Field(description="Source IP address of the flow")],
+        destination_ip: Annotated[str, Field(description="Destination IP address of the flow")],
+        protocol: Annotated[Optional[str], Field(description="Protocol: tcp, udp, icmp, sctp or a number 1-255 (default tcp)", default="tcp")] = "tcp",
+        destination_port: Annotated[Optional[int], Field(description="Destination port (required for tcp, udp and sctp)", default=None)] = None,
+        source_port: Annotated[Optional[int], Field(description="Source port", default=None)] = None,
+        source_interface: Annotated[Optional[str], Field(description="Interface the traffic arrives on (default: from the route to source_ip)", default=None)] = None,
+        vdom: Annotated[Optional[str], Field(description="Virtual Domain", default=None)] = None
+    ) -> List[Content]:
+        return cast(
+            List[Content],
+            tools.monitor_tools.policy_lookup(
+                device_id, source_ip, destination_ip, protocol, destination_port,
+                source_port, source_interface, vdom
             ),
         )
 

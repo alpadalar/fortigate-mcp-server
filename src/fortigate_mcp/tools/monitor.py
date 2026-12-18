@@ -1,10 +1,12 @@
-"""Monitor visibility tools (resources, license, HA, ARP, DHCP) for FortiGate MCP."""
+"""Monitor visibility tools (resources, license, HA, ARP, DHCP, sessions, policy lookup) for FortiGate MCP."""
 from typing import Any, Callable, Dict, List, Optional
 from mcp_types import TextContent as Content
 from .base import FortiGateTool
+from ..core.fortigate import FortiGateAPIError
 from ..validation import (
     redact_sensitive_fields,
     validate_interface_name,
+    validate_policy_lookup,
     validate_result_limit,
     validate_session_filters,
 )
@@ -230,6 +232,100 @@ class MonitorTools(FortiGateTool):
         except Exception as e:
             return self._handle_visibility_error("list firewall sessions", device_id, e)
 
+    def _ingress_interface(
+        self, api_client: Any, source_ip: str, vdom: Optional[str]
+    ) -> Dict[str, Any]:
+        """Return the device's route to source_ip; its interface is the ingress interface.
+
+        Raises:
+            ValueError: when the route (or its interface) cannot be read.
+        """
+        try:
+            data = api_client.lookup_route(source_ip, vdom=vdom)
+        except FortiGateAPIError:
+            data = None
+        route = data.get("results") if isinstance(data, dict) else None
+        interface = route.get("interface") if isinstance(route, dict) else None
+        if (not isinstance(route, dict) or route.get("success") is False
+                or not isinstance(interface, str) or not interface):
+            raise ValueError(
+                "source_interface could not be derived from the device's route to "
+                "source_ip; pass source_interface (the interface the traffic arrives on)"
+            )
+        validate_interface_name(interface)
+        return route
+
+    def policy_lookup(
+        self,
+        device_id: str,
+        source_ip: str,
+        destination_ip: str,
+        protocol: Optional[str] = "tcp",
+        destination_port: Optional[int] = None,
+        source_port: Optional[int] = None,
+        source_interface: Optional[str] = None,
+        vdom: Optional[str] = None,
+    ) -> List[Content]:
+        """Ask the device which firewall policy matches a flow.
+
+        Uses monitor/firewall/policy-lookup: the device evaluates its own
+        policy table, so the answer includes address groups, services,
+        zones and policy order exactly as configured. Without
+        source_interface, the ingress interface is taken from the device's
+        route to source_ip (symmetric routing assumed). A matched policy is
+        returned with its configuration (secret fields redacted).
+        """
+        try:
+            params = validate_policy_lookup(
+                source_ip, destination_ip, "tcp" if protocol is None else protocol,
+                destination_port, source_port, source_interface,
+            )
+            self._validate_device_exists(device_id)
+            api_client = self._get_device_api(device_id)
+            route = None
+            if "srcintf" not in params:
+                route = self._ingress_interface(api_client, params["sourceip"], vdom)
+                params["srcintf"] = route["interface"]
+            data = redact_sensitive_fields(api_client.lookup_policy(params, vdom=vdom))
+            result = data.get("results") if isinstance(data, dict) else None
+            if not isinstance(result, dict):
+                result = {}
+            payload: Dict[str, Any] = {
+                "query": params,
+                "route": route,
+                "result": result,
+                "policy": None,
+                "notes": [],
+            }
+            policy_id = result.get("policy_id")
+            if isinstance(policy_id, str) and policy_id.isdigit():
+                policy_id = int(policy_id)
+            if (result.get("match") is True and isinstance(policy_id, int)
+                    and not isinstance(policy_id, bool) and policy_id > 0):
+                policy_type = result.get("matched_policy_type")
+                if policy_type in (None, "policy", "security-policy"):
+                    try:
+                        detail = redact_sensitive_fields(
+                            api_client.get_firewall_policy_detail(str(policy_id), vdom=vdom)
+                        )
+                        entries = detail.get("results") if isinstance(detail, dict) else None
+                        if isinstance(entries, dict):
+                            entries = [entries]
+                        if isinstance(entries, list) and entries and isinstance(entries[0], dict):
+                            payload["policy"] = entries[0]
+                    except Exception:
+                        payload["notes"].append(
+                            f"The configuration of policy {policy_id} could not be read; "
+                            "use get_firewall_policy_detail"
+                        )
+                else:
+                    payload["notes"].append(
+                        f"Matched a {policy_type} entry; its configuration is not fetched"
+                    )
+            return self._format_response(payload, "policy_lookup")
+        except Exception as e:
+            return self._handle_visibility_error("look up policy", device_id, e)
+
     def get_schema_info(self) -> Dict[str, Any]:
         """Get schema information for monitor tools."""
         base = [
@@ -256,6 +352,20 @@ class MonitorTools(FortiGateTool):
                     {"name": "srcport", "type": "integer", "required": False},
                     {"name": "dstport", "type": "integer", "required": False},
                     {"name": "proto", "type": "string", "required": False},
+                ],
+            ),
+            (
+                "policy_lookup",
+                "Ask the device which firewall policy matches a flow (implicit deny when none)",
+                [
+                    {"name": "device_id", "type": "string", "required": True},
+                    {"name": "source_ip", "type": "string", "required": True},
+                    {"name": "destination_ip", "type": "string", "required": True},
+                    {"name": "protocol", "type": "string", "required": False},
+                    {"name": "destination_port", "type": "integer", "required": False},
+                    {"name": "source_port", "type": "integer", "required": False},
+                    {"name": "source_interface", "type": "string", "required": False},
+                    {"name": "vdom", "type": "string", "required": False},
                 ],
             ),
         ]

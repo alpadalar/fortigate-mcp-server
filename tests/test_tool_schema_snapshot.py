@@ -4,10 +4,10 @@ These tests capture, per transport, the tool NAME + normalized parameter
 schema (``inputSchema``) of every registered tool and compare it against a
 committed golden file under ``tests/fixtures/``.
 
-Surface composition: 99 transport registrations total (49 stdio + 50 HTTP),
-52 unique tool names (47 names registered on both transports + 2 stdio-only:
+Surface composition: 101 transport registrations total (50 stdio + 51 HTTP),
+53 unique tool names (48 names registered on both transports + 2 stdio-only:
 ``health_check``, ``get_server_info`` + 3 HTTP-only: ``test_connection``,
-``health``, ``get_schema_info``). "99 tools" without qualification is
+``health``, ``get_schema_info``). "101 tools" without qualification is
 misleading -- always use the qualified phrasing above.
 
 Contract decision: the frozen bytes cover exactly tool NAME + normalized
@@ -58,12 +58,12 @@ FIXTURES = Path(__file__).parent / "fixtures"
 STDIO_GOLDEN = FIXTURES / "tool_schemas_stdio.json"
 HTTP_GOLDEN = FIXTURES / "tool_schemas_http.json"
 
-# 99 transport registrations total: 49 stdio + 50 HTTP.
-# 52 unique tool names: 47 shared + 2 stdio-only (health_check,
+# 101 transport registrations total: 50 stdio + 51 HTTP.
+# 53 unique tool names: 48 shared + 2 stdio-only (health_check,
 # get_server_info) + 3 HTTP-only (test_connection, health, get_schema_info).
-EXPECTED_STDIO_TOOL_COUNT = 49
-EXPECTED_HTTP_TOOL_COUNT = 50
-EXPECTED_UNIQUE_TOOL_NAMES = 52
+EXPECTED_STDIO_TOOL_COUNT = 50
+EXPECTED_HTTP_TOOL_COUNT = 51
+EXPECTED_UNIQUE_TOOL_NAMES = 53
 
 # Schema-container keys whose VALUES are individually-normalized schema
 # objects but whose own KEYS are user-facing names (parameter names for
@@ -275,17 +275,17 @@ def test_http_schema_matches_golden() -> None:
     _assert_or_update(http_snap, HTTP_GOLDEN)
 
 
-def test_stdio_registers_49_tools() -> None:
+def test_stdio_registers_50_tools() -> None:
     stdio_snap, _ = _snapshots()
     assert len(stdio_snap) == EXPECTED_STDIO_TOOL_COUNT, sorted(stdio_snap)
 
 
-def test_http_registers_50_tools() -> None:
+def test_http_registers_51_tools() -> None:
     _, http_snap = _snapshots()
     assert len(http_snap) == EXPECTED_HTTP_TOOL_COUNT, sorted(http_snap)
 
 
-def test_union_of_tool_names_is_52() -> None:
+def test_union_of_tool_names_is_53() -> None:
     stdio_snap, http_snap = _snapshots()
     assert len(set(stdio_snap) | set(http_snap)) == EXPECTED_UNIQUE_TOOL_NAMES
 

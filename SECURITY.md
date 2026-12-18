@@ -26,8 +26,8 @@ We will acknowledge new reports and work with you on remediation and disclosure 
 
 ## What Can This Server Do To Your Firewall
 
-This MCP server exposes **52 unique tools**, registered as **99 total tool-surface
-registrations across the stdio (49 tools) and HTTP (50 tools) transports** (three
+This MCP server exposes **53 unique tools**, registered as **101 total tool-surface
+registrations across the stdio (50 tools) and HTTP (51 tools) transports** (three
 create-tools — `create_address_object`, `create_service_object`, `create_static_route` —
 have transport-specific parameter shapes and are therefore counted once per transport; every
 other tool name is schema-identical across both transports). Each tool operates against
@@ -85,6 +85,7 @@ permissions.
 | `list_dhcp_leases` | read |
 | `get_ipsec_tunnel_status` | read |
 | `list_firewall_sessions` | read |
+| `policy_lookup` | read |
 | `analyze_policy_hygiene` | read |
 | `add_device` | write |
 | `create_firewall_policy` | write |
@@ -228,7 +229,8 @@ entry) before binding the HTTP transport to any non-loopback interface.
 `list_dhcp_leases`, and `get_ha_status` expose MAC addresses, client hostnames/IPs, and HA peer
 serial numbers and hostnames, which map the internal network for an attacker. This is an
 accepted-posture advisory (same as `list_admins`), not a defect. `list_firewall_sessions`
-(live source/destination IPs; capped at 200, default 20) and `analyze_policy_hygiene` (policy and
+(live source/destination IPs; capped at 200, default 20), `policy_lookup` (policy, address and
+service names for a flow) and `analyze_policy_hygiene` (policy and
 object names) are in the same class, and `get_ipsec_tunnel_status` never returns pre-shared keys.
 The ARP, DHCP and session tools are output-capped. The HTTP transport is unauthenticated by default (`auth.require_auth=false`):
 set `auth.require_auth=true` (with at least one `auth.api_tokens` entry) or keep the bind on

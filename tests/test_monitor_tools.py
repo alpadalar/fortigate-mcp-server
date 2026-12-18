@@ -198,7 +198,7 @@ def test_schema_info_lists_operations():
     assert info["name"] == "monitor_tools"
     assert [o["name"] for o in info["operations"]] == [
         "get_system_resources", "get_license_status", "get_ha_status",
-        "get_arp_table", "list_dhcp_leases", "list_firewall_sessions",
+        "get_arp_table", "list_dhcp_leases", "list_firewall_sessions", "policy_lookup",
     ]
     arp = info["operations"][3]
     assert [p["name"] for p in arp["parameters"]] == ["device_id", "vdom", "interface", "limit"]

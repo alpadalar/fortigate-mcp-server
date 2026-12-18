@@ -1542,6 +1542,79 @@ class FortiGateTemplates:
             )
         return "\n".join(lines)
 
+    _PROTO_NAMES = {"1": "icmp", "6": "tcp", "17": "udp", "132": "sctp"}
+
+    @staticmethod
+    def policy_lookup(data: Dict[str, Any]) -> str:
+        """Format a policy lookup; data carries query, route, result, policy and notes."""
+        raw_query = data.get("query")
+        raw_result = data.get("result")
+        query: Dict[str, Any] = raw_query if isinstance(raw_query, dict) else {}
+        result: Dict[str, Any] = raw_result if isinstance(raw_result, dict) else {}
+        proto = str(query.get("protocol", "N/A"))
+        proto = FortiGateTemplates._PROTO_NAMES.get(proto, f"protocol {proto}")
+        src = query.get("sourceip", "N/A")
+        if "sourceport" in query:
+            src = f"{src}:{query['sourceport']}"
+        dst = query.get("dest", "N/A")
+        if "destport" in query:
+            dst = f"{dst}:{query['destport']}"
+        lines = ["Policy Lookup", "", f"Flow: {proto} {src} -> {dst}"]
+        if "icmptype" in query:
+            lines.append(f"ICMP type {query['icmptype']} code {query.get('icmpcode', 0)} (echo request)")
+        ingress = f"Ingress interface: {query.get('srcintf', 'N/A')}"
+        route = data.get("route")
+        if isinstance(route, dict):
+            via = route.get("network") or "a route"
+            gateway = route.get("gateway")
+            ingress += (
+                f" (derived from {via} to the source"
+                + (f" via {gateway}" if gateway else "")
+                + "; symmetric routing assumed, pass source_interface to override)"
+            )
+        lines.append(ingress)
+        lines.append("")
+        policy_id = result.get("policy_id")
+        if result.get("success") is False:
+            lines.append(
+                "The device did not evaluate the flow (success=false). Check that "
+                "source_interface is the interface the traffic arrives on."
+            )
+            extra = {k: v for k, v in result.items() if k != "success"}
+            if extra:
+                lines.append("Device response: " + ", ".join(f"{k}={extra[k]}" for k in sorted(extra)))
+        elif result.get("match") is True and str(policy_id) not in ("0", "None"):
+            lines.append(
+                f"Result: policy {policy_id} ({result.get('matched_policy_type', 'policy')}), "
+                f"action {result.get('policy_action', 'N/A')}"
+            )
+        else:
+            lines.append(
+                "Result: no policy matches; the flow hits the implicit deny (policy 0)"
+            )
+        policy = data.get("policy")
+        if isinstance(policy, dict):
+            names = FortiGateTemplates._member_names
+            lines.append("")
+            lines.append(f"Policy {policy.get('policyid', policy_id)}: {policy.get('name') or '(no name)'}")
+            lines.append(f"  Status: {policy.get('status', 'N/A')}  Action: {policy.get('action', 'N/A')}")
+            lines.append(f"  Interfaces: {names(policy.get('srcintf'))} -> {names(policy.get('dstintf'))}")
+            lines.append(f"  Source: {names(policy.get('srcaddr'))}")
+            lines.append(f"  Destination: {names(policy.get('dstaddr'))}")
+            lines.append(f"  Service: {names(policy.get('service'))}")
+            lines.append(f"  Schedule: {policy.get('schedule', 'N/A')}  NAT: {policy.get('nat', 'N/A')}")
+            if policy.get("ippool") == "enable":
+                lines.append(f"  IP pool: {names(policy.get('poolname'))}")
+            if policy.get("logtraffic"):
+                lines.append(f"  Log traffic: {policy.get('logtraffic')}")
+            if policy.get("comments"):
+                lines.append(f"  Comments: {policy.get('comments')}")
+        notes = data.get("notes")
+        if isinstance(notes, list) and notes:
+            lines.append("")
+            lines.extend(f"Note: {n}" for n in notes)
+        return "\n".join(lines)
+
     @staticmethod
     def policy_hygiene(data: Dict[str, Any]) -> str:
         """Format the output of analysis.analyze_policy_hygiene."""

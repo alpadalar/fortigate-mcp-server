@@ -815,6 +815,32 @@ Returns:
 - On HTTP 404: an error stating the endpoint is not supported on this FortiOS version
 """
 
+POLICY_LOOKUP_DESC = """
+Ask a FortiGate device which firewall policy matches a flow (read-only).
+
+The device evaluates the flow against its own policy table (monitor/firewall/policy-lookup),
+so address groups, services, zones and policy order are applied exactly as configured.
+No traffic is sent.
+
+Parameters:
+- device_id: Identifier of the FortiGate device
+- source_ip: Source address of the flow (literal IPv4/IPv6 address)
+- destination_ip: Destination address of the flow (same IP version as source_ip)
+- protocol: tcp, udp, icmp, sctp or a number 1-255 (optional, default tcp; icmp is an echo request)
+- destination_port: Destination port (required for tcp, udp and sctp; 1-65535)
+- source_port: Source port (optional, 1-65535)
+- source_interface: Interface the traffic arrives on (optional; when omitted it is taken from
+  the device's route to source_ip, assuming symmetric routing)
+- vdom: Virtual Domain name (optional, uses device default)
+
+Returns:
+- The matched policy id, type and action, or that the flow hits the implicit deny
+- The matched policy's configuration (interfaces, addresses, services, schedule, NAT)
+- The ingress interface used and whether it was derived from the route
+- Invalid parameters are rejected before the device is contacted
+- On HTTP 404: an error stating the endpoint is not supported on this FortiOS version
+"""
+
 ANALYZE_POLICY_HYGIENE_DESC = """
 Analyze the firewall policy base of a FortiGate device for hygiene issues (read-only).
 
