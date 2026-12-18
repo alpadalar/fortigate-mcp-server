@@ -830,7 +830,8 @@ Parameters:
 - destination_port: Destination port (required for tcp, udp and sctp; 1-65535)
 - source_port: Source port (optional, 1-65535)
 - source_interface: Interface the traffic arrives on (optional; when omitted it is taken from
-  the device's route to source_ip, assuming symmetric routing)
+  the device's route to source_ip, assuming symmetric routing; an HA secondary unit has no
+  route lookup, so pass it there or query the primary)
 - vdom: Virtual Domain name (optional, uses device default)
 
 Returns:

@@ -248,9 +248,12 @@ class MonitorTools(FortiGateTool):
         interface = route.get("interface") if isinstance(route, dict) else None
         if (not isinstance(route, dict) or route.get("success") is False
                 or not isinstance(interface, str) or not interface):
+            # An HA secondary unit answers monitor/router/lookup with empty
+            # results (verified on FortiOS 7.4) although its policy lookup works.
             raise ValueError(
                 "source_interface could not be derived from the device's route to "
-                "source_ip; pass source_interface (the interface the traffic arrives on)"
+                "source_ip (an HA secondary unit returns no route: query the primary); "
+                "pass source_interface (the interface the traffic arrives on)"
             )
         validate_interface_name(interface)
         return route

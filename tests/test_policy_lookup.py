@@ -150,6 +150,17 @@ class TestPolicyLookupTool:
             assert not _params(router, LOOKUP)
         assert "pass source_interface" in text
 
+    def test_ha_secondary_empty_route_asks_for_source_interface(self):
+        # Real response of an HA secondary unit (FortiOS 7.4): empty results.
+        with _router() as router:
+            router.get(ROUTE).mock(return_value=httpx.Response(200, json={"results": {}}))
+            text = self.tools.policy_lookup(
+                "test_device", "10.193.10.5", "10.115.38.57", "tcp", 6013
+            )[0].text
+            assert len(_params(router, ROUTE)) == 1
+            assert not _params(router, LOOKUP)
+        assert "HA secondary" in text and "pass source_interface" in text
+
     def test_route_lookup_404_asks_for_source_interface(self):
         with _router() as router:
             router.get(ROUTE).mock(return_value=httpx.Response(404, json={}))
